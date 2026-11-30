@@ -222,6 +222,12 @@ export class ClosingPopup extends Component {
             }
 
             this.notification.add(_t("Sesión cerrada correctamente"), { type: "success" });
+            // Informe de sesión de la caja recién cerrada (un fallo aquí no debe bloquear el cierre).
+            try {
+                await this.printDailySales();
+            } catch (error) {
+                console.error("Error al imprimir el informe de sesión:", error);
+            }
             if (this.props.onSuccess) await this.props.onSuccess();
             this.props.close();
         } catch (error) {
