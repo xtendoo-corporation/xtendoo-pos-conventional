@@ -8,6 +8,7 @@
     "summary": "Cash calculator utility for POS",
     "depends": [
         "pos_conventional_core",
+        "pos_conventional_cent_coins",
         "point_of_sale",
         "sale",
         "mail",

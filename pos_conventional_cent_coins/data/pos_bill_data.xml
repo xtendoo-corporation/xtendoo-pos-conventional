@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- El recuento de efectivo del TPV parte de 0,05 €: faltan las monedas
+         de 1 y 2 céntimos, que sí existen en el euro. -->
+    <record id="pos_bill_0_01" model="pos.bill">
+        <field name="name">0.01</field>
+        <field name="value">0.01</field>
+    </record>
+    <record id="pos_bill_0_02" model="pos.bill">
+        <field name="name">0.02</field>
+        <field name="value">0.02</field>
+    </record>
+</odoo>
