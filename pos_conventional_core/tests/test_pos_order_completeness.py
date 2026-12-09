@@ -223,3 +223,43 @@ class TestPosOrderCompleteness(PosConventionalTestCommon):
             )
         self.assertTrue(order.exists())
 
+
+    def test_09_setting_allows_saving_order_without_lines(self):
+        """Con «Permitir guardar pedidos sin líneas» no se exige ninguna línea."""
+        session = self._open_session()
+        self.assertFalse(session.config_id.allow_orders_without_lines)
+        session.config_id.allow_orders_without_lines = True
+        pricelist = session.config_id.pricelist_id
+        order = self.env["pos.order"].create(
+            {
+                "session_id": session.id,
+                "config_id": session.config_id.id,
+                "partner_id": self.partner.id,
+                "pricelist_id": pricelist.id if pricelist else False,
+                "currency_id": session.currency_id.id,
+                "amount_tax": 0.0,
+                "amount_total": 0.0,
+                "amount_paid": 0.0,
+                "amount_return": 0.0,
+            }
+        )
+        self.assertFalse(order.lines)
+
+    def test_10_setting_keeps_partner_check(self):
+        """El ajuste solo afecta a las líneas: el cliente sigue siendo obligatorio."""
+        session = self._open_session()
+        session.config_id.allow_orders_without_lines = True
+        pricelist = session.config_id.pricelist_id
+        with self.assertRaises(ValidationError):
+            self.env["pos.order"].create(
+                {
+                    "session_id": session.id,
+                    "config_id": session.config_id.id,
+                    "pricelist_id": pricelist.id if pricelist else False,
+                    "currency_id": session.currency_id.id,
+                    "amount_tax": 0.0,
+                    "amount_total": 0.0,
+                    "amount_paid": 0.0,
+                    "amount_return": 0.0,
+                }
+            )

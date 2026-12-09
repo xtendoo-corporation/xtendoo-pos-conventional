@@ -186,3 +186,10 @@ class TestResConfigSettings(PosConventionalTestCommon):
         settings.set_values()
         # El config no debe haber cambiado (valores iguales → sin error)
         self.assertTrue(config.pos_non_touch)
+
+    def test_allow_orders_without_lines_setting(self):
+        """pos_allow_orders_without_lines refleja y propaga el valor al config."""
+        settings = self._get_settings()
+        self.assertFalse(settings.pos_allow_orders_without_lines)
+        settings.pos_allow_orders_without_lines = True
+        self.assertTrue(self.pos_config.allow_orders_without_lines)

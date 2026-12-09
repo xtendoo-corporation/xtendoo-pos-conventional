@@ -47,7 +47,13 @@ describe("@pos_conventional_core/order_form_core_controller", () => {
 
     test("catalog button saves skipping the completeness check and restores the context", async () => {
         const controller = makeController();
-        const record = { context: { lang: "es_ES" } };
+        const context = { lang: "es_ES" };
+        // Como en el modelo real, `context` es un getter de solo lectura.
+        const record = {
+            get context() {
+                return context;
+            },
+        };
         controller.model = { root: record };
 
         const original = FormController.prototype.beforeExecuteActionButton;
@@ -63,7 +69,7 @@ describe("@pos_conventional_core/order_form_core_controller", () => {
             });
             expect(result).toBe(true);
             expect(contextDuringSave).toEqual({ lang: "es_ES", skip_completeness_check: true });
-            expect(record.context).toEqual({ lang: "es_ES" });
+            expect(context).toEqual({ lang: "es_ES" });
             expect(controller._openingCatalog).toBe(true);
         } finally {
             FormController.prototype.beforeExecuteActionButton = original;

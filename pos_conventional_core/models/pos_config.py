@@ -24,6 +24,17 @@ class PosConfig(models.Model):
         help="Si está marcado, se permite salir de un pedido en borrador sin finalizar el pago.",
     )
 
+    allow_orders_without_lines = fields.Boolean(
+        string="Permitir guardar pedidos sin líneas",
+        default=False,
+        help=(
+            "Si está marcado, no se muestra el aviso «El pedido debe tener al menos "
+            "una línea de producto» al guardar un pedido en borrador (por ejemplo, al "
+            "abrir el catálogo desde un pedido nuevo). Un pedido sin líneas sigue sin "
+            "poder cobrarse."
+        ),
+    )
+
     pos_print_receipt_without_preview = fields.Boolean(
         string="Imprimir tickets sin previsualización",
         help=(

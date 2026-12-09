@@ -25,6 +25,12 @@ class ResConfigSettings(models.TransientModel):
         string="Permitir ventas en borrador",
     )
 
+    pos_allow_orders_without_lines = fields.Boolean(
+        related="pos_config_id.allow_orders_without_lines",
+        readonly=False,
+        string="Permitir guardar pedidos sin líneas",
+    )
+
     pos_print_receipt_without_preview = fields.Boolean(
         related="pos_config_id.pos_print_receipt_without_preview",
         readonly=False,

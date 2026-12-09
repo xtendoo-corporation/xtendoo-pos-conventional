@@ -157,6 +157,8 @@ class PosOrder(models.Model):
                     _("El pedido «%s» debe tener una tarifa de precios.", order.name or "")
                 )
             if not order.lines:
+                if order.config_id.allow_orders_without_lines:
+                    continue
                 raise ValidationError(
                     _("El pedido «%s» debe tener al menos una línea de producto.", order.name or "")
                 )

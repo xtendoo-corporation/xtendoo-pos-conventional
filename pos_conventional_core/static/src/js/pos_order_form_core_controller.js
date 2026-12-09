@@ -153,17 +153,25 @@ export class PosConventionalOrderFormController extends FormController {
             return super.beforeExecuteActionButton(...arguments);
         }
         const record = this.model.root;
-        const previousContext = record.context;
+        // `record.context` es un getter de solo lectura: se modifica el propio
+        // objeto de contexto y se restaura después de guardar.
+        const context = record.context;
+        const hadFlag = "skip_completeness_check" in context;
+        const previousFlag = context.skip_completeness_check;
         this._openingCatalog = true;
         // Si la acción fallase y no se llamara a afterExecuteActionButton.
         setTimeout(() => {
             this._openingCatalog = false;
         }, 10000);
-        record.context = { ...previousContext, skip_completeness_check: true };
+        context.skip_completeness_check = true;
         try {
             return await super.beforeExecuteActionButton(...arguments);
         } finally {
-            record.context = previousContext;
+            if (hadFlag) {
+                context.skip_completeness_check = previousFlag;
+            } else {
+                delete context.skip_completeness_check;
+            }
         }
     }
 
