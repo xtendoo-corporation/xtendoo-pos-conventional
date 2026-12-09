@@ -1,13 +1,16 @@
 import logging
+from collections import defaultdict
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.fields import Domain
 from odoo.tools.translate import _
 
 _logger = logging.getLogger(__name__)
 
 
 class PosOrder(models.Model):
-    _inherit = "pos.order"
+    _inherit = ["pos.order", "product.catalog.mixin"]
 
     payment_method_ribbon = fields.Char(
         string="Payment Method Ribbon",
@@ -701,3 +704,75 @@ class PosOrder(models.Model):
         """Base stub for simplified invoice printing. Overridden by modules that
         provide the actual print driver (e.g. pos_conventional_qztray)."""
         return False
+
+
+    # === CATÁLOGO DE PRODUCTOS === #
+    # Reutiliza el catálogo estándar (product.catalog.mixin) igual que ventas.
+
+    def _get_action_add_from_catalog_extra_context(self):
+        return {
+            **super()._get_action_add_from_catalog_extra_context(),
+            "product_catalog_currency_id": self.currency_id.id,
+            "product_catalog_digits": self.lines._fields["price_unit"].get_digits(self.env),
+            "child_field": "lines",
+        }
+
+    def _get_product_catalog_domain(self):
+        return (
+            super()._get_product_catalog_domain()
+            & Domain("sale_ok", "=", True)
+            & Domain("available_in_pos", "=", True)
+        )
+
+    def _is_readonly(self):
+        self.ensure_one()
+        return self.state != "draft"
+
+    def _default_order_line_values(self, child_field=False):
+        default_data = super()._default_order_line_values(child_field)
+        new_default_data = self.env["pos.order.line"]._get_product_catalog_lines_data()
+        return {**default_data, **new_default_data}
+
+    def _get_catalog_unit_price(self, product, quantity=1.0):
+        """Precio mostrado en el catálogo: el que pagaría el cliente (tarifa aplicada)."""
+        self.ensure_one()
+        vals = self._prepare_order_line_vals(product, quantity)
+        return vals["price_unit"] * (1.0 - vals["discount"] / 100.0)
+
+    def _get_product_catalog_order_data(self, products, **kwargs):
+        res = super()._get_product_catalog_order_data(products, **kwargs)
+        for product in products:
+            res[product.id]["price"] = self._get_catalog_unit_price(product)
+        return res
+
+    def _get_product_catalog_record_lines(self, product_ids, **kwargs):
+        grouped_lines = defaultdict(lambda: self.env["pos.order.line"])
+        for line in self.lines:
+            if line.product_id.id in product_ids:
+                grouped_lines[line.product_id] |= line
+        return grouped_lines
+
+    def _update_order_line_info(self, product_id, quantity, **kwargs):
+        """Crea, actualiza o elimina la línea del producto desde el catálogo.
+
+        :return: precio unitario del producto para mostrarlo en el catálogo.
+        """
+        self.ensure_one()
+        if self.state != "draft":
+            raise UserError(_("Solo se pueden modificar las líneas de pedidos en borrador."))
+        product = self.env["product.product"].browse(product_id)
+        # El catálogo puede vaciar el pedido: la validación de completitud se
+        # mantiene al guardar el formulario.
+        order = self.with_context(skip_completeness_check=True)
+        line = order.lines.filtered(lambda l: l.product_id.id == product_id)[:1]
+        if line:
+            if quantity > 0:
+                line.write({"qty": quantity})
+                line.write(line._compute_amount_line_all())
+            else:
+                line.unlink()
+        elif quantity > 0:
+            vals = order._prepare_order_line_vals(product, quantity)
+            self.env["pos.order.line"].with_context(skip_completeness_check=True).create(vals)
+        order._compute_prices()
+        return order._get_catalog_unit_price(product)

@@ -179,3 +179,29 @@ class PosOrderLine(models.Model):
         self._onchange_recompute_parent_order_totals()
         return result
 
+
+    @api.readonly
+    def action_add_from_catalog(self):
+        """Botón «Catálogo» de la lista de líneas (el contexto trae order_id)."""
+        order = self.env["pos.order"].browse(self.env.context.get("order_id"))
+        return order.with_context(child_field="lines").action_add_from_catalog()
+
+    def _get_product_catalog_lines_data(self, parent_record=None, **kwargs):
+        """Datos de las líneas para el catálogo (cantidad, precio y solo lectura)."""
+        if len(self) == 1:
+            return {
+                "quantity": self.qty,
+                "price": self.price_unit * (1.0 - (self.discount or 0.0) / 100.0),
+                "readOnly": self.order_id.state != "draft",
+                "uomDisplayName": self.product_id.uom_id.display_name,
+            }
+        if self:
+            self.product_id.ensure_one()
+            line = self[0]
+            return {
+                "readOnly": True,
+                "price": line.price_unit * (1.0 - (line.discount or 0.0) / 100.0),
+                "quantity": sum(self.mapped("qty")),
+                "uomDisplayName": self.product_id.uom_id.display_name,
+            }
+        return {"quantity": 0}

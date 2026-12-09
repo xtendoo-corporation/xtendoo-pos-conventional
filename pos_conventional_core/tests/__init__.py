@@ -1,6 +1,7 @@
 from . import common
 from . import test_pos_config
 from . import test_pos_order
+from . import test_pos_order_catalog
 from . import test_pos_order_completeness
 from . import test_pos_order_form_core_controller_js
 from . import test_pos_order_line_cost_margin
