@@ -45,6 +45,88 @@ describe("@pos_conventional_core/order_form_core_controller", () => {
         expect(controller._hasProductLines(record)).toBe(true);
     });
 
+    test("catalog button saves skipping the completeness check and restores the context", async () => {
+        const controller = makeController();
+        const record = { context: { lang: "es_ES" } };
+        controller.model = { root: record };
+
+        const original = FormController.prototype.beforeExecuteActionButton;
+        let contextDuringSave;
+        FormController.prototype.beforeExecuteActionButton = async function () {
+            contextDuringSave = { ...this.model.root.context };
+            return true;
+        };
+
+        try {
+            const result = await controller.beforeExecuteActionButton({
+                name: "action_add_from_catalog",
+            });
+            expect(result).toBe(true);
+            expect(contextDuringSave).toEqual({ lang: "es_ES", skip_completeness_check: true });
+            expect(record.context).toEqual({ lang: "es_ES" });
+            expect(controller._openingCatalog).toBe(true);
+        } finally {
+            FormController.prototype.beforeExecuteActionButton = original;
+        }
+    });
+
+    test("other buttons keep the normal save context", async () => {
+        const controller = makeController();
+        const record = { context: { lang: "es_ES" } };
+        controller.model = { root: record };
+
+        const original = FormController.prototype.beforeExecuteActionButton;
+        let contextDuringSave;
+        FormController.prototype.beforeExecuteActionButton = async function () {
+            contextDuringSave = { ...this.model.root.context };
+            return true;
+        };
+
+        try {
+            await controller.beforeExecuteActionButton({ name: "action_print_factura_simplificada" });
+            expect(contextDuringSave).toEqual({ lang: "es_ES" });
+            expect(controller._openingCatalog).toBe(undefined);
+        } finally {
+            FormController.prototype.beforeExecuteActionButton = original;
+        }
+    });
+
+    test("beforeLeave does not block while opening the catalog", async () => {
+        const controller = makeController();
+        controller._openingCatalog = true;
+        controller.model = {
+            root: {
+                data: {
+                    state: "draft",
+                    amount_paid: 0,
+                    lines: {
+                        records: [
+                            {
+                                data: {
+                                    display_type: false,
+                                    product_id: { id: 55, display_name: "Producto" },
+                                },
+                            },
+                        ],
+                    },
+                    payment_ids: { records: [], currentIds: [] },
+                },
+            },
+        };
+        controller._notifyBlockedOrderLeave = () => {
+            throw new Error("No debe avisar al abrir el catálogo");
+        };
+
+        const originalBeforeLeave = FormController.prototype.beforeLeave;
+        FormController.prototype.beforeLeave = async () => "super-before-leave";
+
+        try {
+            expect(await controller.beforeLeave({})).toBe("super-before-leave");
+        } finally {
+            FormController.prototype.beforeLeave = originalBeforeLeave;
+        }
+    });
+
     test("beforeLeave allows leaving draft orders without product lines", async () => {
         const controller = makeController();
         controller.model = {

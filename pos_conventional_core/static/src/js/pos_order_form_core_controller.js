@@ -27,7 +27,7 @@ export class PosConventionalOrderFormController extends FormController {
                     if (window.bypassPosLeave) {
                         return true;
                     }
-                    if (this._shouldBlockLeavingCurrentOrder()) {
+                    if (!this._openingCatalog && this._shouldBlockLeavingCurrentOrder()) {
                         this._notifyBlockedOrderLeave();
                         return false;
                     }
@@ -141,13 +141,46 @@ export class PosConventionalOrderFormController extends FormController {
         );
     }
 
+    /**
+     * El botón «Catálogo» guarda el pedido antes de abrir el catálogo. En un
+     * pedido nuevo todavía no hay líneas (se añaden desde el catálogo), así que
+     * ese guardado salta la validación de «al menos una línea», y salir hacia el
+     * catálogo no debe tratarse como abandonar un pedido pendiente de pago. La
+     * validación sigue aplicándose al guardar de forma normal.
+     */
+    async beforeExecuteActionButton(clickParams) {
+        if (clickParams?.name !== "action_add_from_catalog") {
+            return super.beforeExecuteActionButton(...arguments);
+        }
+        const record = this.model.root;
+        const previousContext = record.context;
+        this._openingCatalog = true;
+        // Si la acción fallase y no se llamara a afterExecuteActionButton.
+        setTimeout(() => {
+            this._openingCatalog = false;
+        }, 10000);
+        record.context = { ...previousContext, skip_completeness_check: true };
+        try {
+            return await super.beforeExecuteActionButton(...arguments);
+        } finally {
+            record.context = previousContext;
+        }
+    }
+
+    async afterExecuteActionButton(clickParams) {
+        if (clickParams?.name === "action_add_from_catalog") {
+            this._openingCatalog = false;
+        }
+        return super.afterExecuteActionButton(...arguments);
+    }
+
     async beforeLeave({ forceLeave } = {}) {
         if (window.bypassPosLeave) {
             return super.beforeLeave(...arguments);
         }
 
         const record = this.model.root;
-        if (!forceLeave && this._shouldBlockLeavingCurrentOrder(record)) {
+        if (!forceLeave && !this._openingCatalog && this._shouldBlockLeavingCurrentOrder(record)) {
             this._notifyBlockedOrderLeave();
             return false;
         }
